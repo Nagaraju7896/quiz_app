@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg">
+<meta name="theme-color" content="#2f6fed">
+<title>Daily Current Affairs Quiz</title>
+<style>
+:root{--bg:#fafaf7;--card:#fff;--text:#1d1d1b;--muted:#6b6b66;--line:#e2e1da;--accent:#2f6fed;--ok:#1a8f4c;--bad:#c93a3a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#212120;--text:#efeee9;--muted:#a3a29b;--line:#34332f;--accent:#6c9bff;--ok:#4cc97f;--bad:#ff7b7b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161615;--card:#212120;--text:#efeee9;--muted:#a3a29b;--line:#34332f;--accent:#6c9bff;--ok:#4cc97f;--bad:#ff7b7b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:4px 0}
+p.sub{color:var(--muted);margin:0 0 14px;font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:var(--text);font:inherit;resize:vertical}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:10px 14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.opt{display:block;width:100%;text-align:left;margin-top:8px}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,var(--card))}
+.opt.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 15%,var(--card))}
+.exp{margin-top:10px;font-size:.92rem;color:var(--muted)}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem;margin-bottom:6px}
+.note{font-size:.8rem;color:var(--muted)}
+.hide{display:none}
+select{font:inherit;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+</style>
+</head>
+<body>
+<main>
+<h1>Daily Current Affairs Quiz</h1>
+<p class="sub">Paste today’s news, get an exam-style quiz.</p>
+
+<section class="card" id="make">
+  <label for="news"><b>Paste news or headlines</b></label>
+  <textarea id="news" placeholder="Copy a few headlines or paragraphs from a newspaper, PIB, or a current affairs site and paste here."></textarea>
+  <div class="row">
+    <select id="count" aria-label="Number of questions"><option>5</option><option selected>10</option><option>15</option></select>
+    <button class="primary" id="gen">Generate quiz</button>
+    <button id="demo">Try sample quiz</button>
+  </div>
+  <p class="note" id="status">Questions come only from the text you paste, so check key facts against an official source before an exam.</p>
+</section>
+
+<section class="card hide" id="quiz">
+  <div class="meta"><span id="prog"></span><span id="score"></span></div>
+  <div id="q" style="font-weight:600"></div>
+  <div id="opts"></div>
+  <div class="exp hide" id="exp"></div>
+  <div class="row"><button class="primary hide" id="next">Next</button></div>
+</section>
+
+<section class="card hide" id="done">
+  <h2 style="margin:0 0 6px;font-size:1.1rem">Quiz complete</h2>
+  <div id="final"></div>
+  <div class="row"><button class="primary" id="again">New quiz</button></div>
+</section>
+</main>
+
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var qs=[],i=0,score=0,locked=false;
+
+var DEMO=[
+ {q:"India is set to host the ITU Plenipotentiary Conference in which year?",o:["2028","2029","2030","2032"],a:2,e:"A 1 December 2026 digest reports India will host the ITU Plenipotentiary Conference in 2030."},
+ {q:"A UN report on land degradation estimated its annual cost to the global economy at about:",o:["$87.8 billion","$878 billion","$8.78 trillion","$87.8 trillion"],a:1,e:"The report put the yearly cost at roughly $878 billion."},
+ {q:"The ITU is a specialised agency of which organisation?",o:["World Bank","WTO","United Nations","IMF"],a:2,e:"The International Telecommunication Union is a United Nations specialised agency."}
+];
+
+function show(id,on){$(id).classList.toggle("hide",!on)}
+function setStatus(t){$("status").textContent=t}
+
+function start(list){
+  qs=list;i=0;score=0;
+  show("make",false);show("done",false);show("quiz",true);render();
+}
+
+function render(){
+  var x=qs[i];locked=false;
+  $("prog").textContent="Question "+(i+1)+" of "+qs.length;
+  $("score").textContent="Score: "+score;
+  $("q").textContent=x.q;
+  var box=$("opts");box.textContent="";
+  x.o.forEach(function(t,k){
+    var b=document.createElement("button");
+    b.className="opt";b.textContent=t;
+    b.onclick=function(){pick(k)};
+    box.appendChild(b);
+  });
+  show("exp",false);show("next",false);
+}
+
+function pick(k){
+  if(locked)return;locked=true;
+  var x=qs[i],bs=$("opts").children;
+  if(k===x.a)score++;
+  for(var j=0;j<bs.length;j++){
+    if(j===x.a)bs[j].classList.add("ok");
+    else if(j===k)bs[j].classList.add("bad");
+  }
+  $("exp").textContent=x.e||"";
+  show("exp",!!x.e);
+  $("next").textContent=(i===qs.length-1)?"See result":"Next";
+  show("next",true);
+  $("score").textContent="Score: "+score;
+}
+
+$("next").onclick=function(){
+  if(i<qs.length-1){i++;render()}
+  else{
+    show("quiz",false);show("done",true);
+    var pct=Math.round(score/qs.length*100);
+    $("final").textContent="You scored "+score+" out of "+qs.length+" ("+pct+"%).";
+  }
+};
+$("again").onclick=function(){show("done",false);show("make",true)};
+$("demo").onclick=function(){start(DEMO)};
+
+function clean(arr,n){
+  if(!Array.isArray(arr))return [];
+  return arr.filter(function(x){
+    return x&&typeof x.q==="string"&&Array.isArray(x.o)&&x.o.length===4&&Number.isInteger(x.a)&&x.a>=0&&x.a<4;
+  }).slice(0,n).map(function(x){
+    return {q:String(x.q),o:x.o.map(String),a:x.a,e:typeof x.e==="string"?x.e:""};
+  });
+}
+
+$("gen").onclick=async function(){
+  var text=$("news").value.trim();
+  var n=parseInt($("count").value,10);
+  if(text.length<80){setStatus("Please paste a bit more news text (at least a few sentences).");return}
+  var btn=$("gen");btn.disabled=true;setStatus("Creating your quiz…");
+  try{
+    var resp=await fetch("/api/quiz",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text:text,n:n})});
+    if(resp.status===429){throw {code:"rate_limited"}}
+    if(!resp.ok){throw new Error("fail")}
+    var out=(await resp.json()).questions;
+    var list=clean(out,n);
+    if(!list.length){setStatus("Couldn’t build questions from that text. Try pasting more detailed news.");btn.disabled=false;return}
+    setStatus("Questions come only from the text you paste, so check key facts against an official source before an exam.");
+    btn.disabled=false;start(list);
+  }catch(err){
+    btn.disabled=false;
+    if(err&&err.code==="rate_limited")setStatus("Daily limit reached. Please try again tomorrow.");
+    else setStatus("Something went wrong. Please try again.");
+  }
+};
+})();
+</script>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(function(){})}</script>
+</body>
+</html>

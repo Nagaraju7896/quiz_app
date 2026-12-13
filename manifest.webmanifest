@@ -1,0 +1,3 @@
+{ "name": "Daily Current Affairs Quiz", "short_name": "CA Quiz", "start_url": "/", "display": "standalone",
+  "background_color": "#fafaf7", "theme_color": "#2f6fed",
+  "icons": [ { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" } ] }
